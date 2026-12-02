@@ -2,3 +2,6 @@
 .firebaserc
 firebase.json
 .DS_Store
+.env
+dist/
+node_modules/

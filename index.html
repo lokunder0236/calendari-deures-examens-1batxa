@@ -192,9 +192,50 @@ label { font-size: 12px; color: var(--sub); font-weight: 500; display: block; ma
 'use strict';
 
 /* ═══════════════════════════════════
-   CONFIGURACIÓ — canvia aquí la clau
+   HASH SHA-256 de la contrasenya
+   Injectat en el build — mai en text pla
    ═══════════════════════════════════ */
-const EDITOR_PASSWORD = 'claseadmin2026';
+const EDITOR_HASH = '%%EDITOR_HASH%%';
+
+/* ── SHA-256 via Web Crypto ── */
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ── Anti brute-force (localStorage) ── */
+const BF_KEY = 'cal_bf';
+const LOCKOUT_STEPS = [300, 900, 3600]; // 5min, 15min, 1h
+
+function bfGet()  { try { return JSON.parse(localStorage.getItem(BF_KEY)||'{}'); } catch { return {}; } }
+function bfSet(s) { try { localStorage.setItem(BF_KEY, JSON.stringify(s)); } catch {} }
+
+function bfLocked() {
+  const s = bfGet();
+  return s.until && Date.now() < s.until;
+}
+function bfRemaining() {
+  const s = bfGet();
+  return s.until ? Math.max(0, Math.ceil((s.until - Date.now()) / 1000)) : 0;
+}
+function bfFail() {
+  const s = bfGet();
+  s.n = (s.n || 0) + 1;
+  if (s.n >= 5) {
+    const idx = Math.min(Math.floor((s.n - 5) / 3), LOCKOUT_STEPS.length - 1);
+    s.until = Date.now() + LOCKOUT_STEPS[idx] * 1000;
+  }
+  bfSet(s);
+  return s;
+}
+function bfReset() { try { localStorage.removeItem(BF_KEY); } catch {} }
+function bfAttemptsLeft() { const s = bfGet(); return Math.max(0, 5 - (s.n || 0)); }
+
+function fmtSecs(s) {
+  if (s >= 3600) return Math.ceil(s/3600) + ' h';
+  if (s >= 60)   return Math.ceil(s/60) + ' min';
+  return s + ' s';
+}
 
 /* ── Rang de mesos ── */
 const START_YEAR = 2026, START_MONTH = 11; // Desembre 2026
@@ -301,26 +342,77 @@ function renderAuthDD() {
   } else {
     dd.innerHTML = '';
     const title = h('div', {class:'auth-dd-title'}, 'Accés editor');
-    const form = h('div', {class:'auth-dd-form'});
-    const passIn = h('input', {type:'password', placeholder:'Contrasenya', autocomplete:'current-password', maxlength:'50'});
-    passIn.addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
-    const errEl = h('p', {class:'auth-dd-err', id:'ddErr'});
-    const btn = h('button', {class:'auth-dd-btn', onclick: tryLogin}, 'Entrar');
+    const form  = h('div', {class:'auth-dd-form'});
+    const passIn = h('input', {type:'password', placeholder:'Contrasenya', autocomplete:'current-password', maxlength:'72'});
+    const errEl  = h('p', {class:'auth-dd-err', id:'ddErr'});
+    const btn    = h('button', {class:'auth-dd-btn'}, 'Entrar');
     form.append(passIn, errEl, btn);
     dd.append(title, form);
 
-    function tryLogin() {
-      const val = passIn.value;
-      if (val === EDITOR_PASSWORD) {
+    let countdownId = null;
+
+    function showErr(msg) {
+      errEl.textContent = msg;
+      errEl.style.display = 'block';
+    }
+    function startCountdown() {
+      clearInterval(countdownId);
+      countdownId = setInterval(() => {
+        const rem = bfRemaining();
+        if (rem <= 0) {
+          clearInterval(countdownId);
+          passIn.disabled = false;
+          btn.disabled = false;
+          showErr('Ja pots tornar a intentar-ho.');
+        } else {
+          showErr(`Bloquejat. Espera ${fmtSecs(rem)}.`);
+        }
+      }, 1000);
+    }
+
+    if (bfLocked()) {
+      passIn.disabled = true;
+      btn.disabled = true;
+      showErr(`Bloquejat. Espera ${fmtSecs(bfRemaining())}.`);
+      startCountdown();
+    }
+
+    async function tryLogin() {
+      if (bfLocked()) return;
+      const val = passIn.value.trim();
+      if (!val) return;
+      passIn.value = '';
+      btn.disabled = true;
+      passIn.disabled = true;
+
+      /* Delay fix per frenar scripts automàtics */
+      await new Promise(r => setTimeout(r, 400 + Math.random() * 300));
+
+      const h256 = await sha256(val);
+      if (h256 === EDITOR_HASH) {
+        clearInterval(countdownId);
+        bfReset();
         setSession(); isOwner = true;
         closeAuthDD(); render();
       } else {
-        errEl.textContent = 'Contrasenya incorrecta.';
-        errEl.style.display = 'block';
-        passIn.value = '';
-        passIn.focus();
+        const s = bfFail();
+        passIn.disabled = false;
+        btn.disabled = false;
+        if (bfLocked()) {
+          passIn.disabled = true;
+          btn.disabled = true;
+          showErr(`Massa intents. Bloquejat ${fmtSecs(bfRemaining())}.`);
+          startCountdown();
+        } else {
+          const left = bfAttemptsLeft();
+          showErr(left > 0 ? `Incorrecta. ${left} intents restants.` : 'Incorrecta.');
+          passIn.focus();
+        }
       }
     }
+
+    btn.addEventListener('click', tryLogin);
+    passIn.addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
   }
 }
 
