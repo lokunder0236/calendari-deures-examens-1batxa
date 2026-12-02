@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendari 1r Batx A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Inter:wght@400;500&display=swap">
+<style>
+/* ── TOKENS ── */
+:root {
+  --bg: #f9f8f6;
+  --card: #ffffff;
+  --ink: #1a1917;
+  --sub: #5a5752;
+  --muted: #9a9590;
+  --border: rgba(0,0,0,.09);
+  --accent: #3f3fc0;
+  --accent-lt: #ebebfa;
+  --accent-text: #ffffff;
+  --today: #fff4b2;
+  --today-ring: #d4b800;
+  --off: #f3f2ef;
+  --danger: #d63a52;
+  --danger-lt: #fce8eb;
+  --shadow: 0 1px 8px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.04);
+  --r: 14px;
+  --r-sm: 8px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161512; --card: #201e1b; --ink: #f0ece6; --sub: #b0a89e;
+    --muted: #6e6860; --border: rgba(255,255,255,.09);
+    --accent: #6a68e8; --accent-lt: #1e1e3a;
+    --today: #332d04; --today-ring: #b89900; --off: #191714; --danger: #e55570;
+    --danger-lt: #2a1018;
+    --shadow: 0 1px 12px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.04);
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--ink); font-family: 'Inter', system-ui, sans-serif; padding: 24px 16px 56px; }
+.wrap { max-width: 960px; margin: 0 auto; }
+
+/* ── HEADER ── */
+.header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.header-left h1 { font-family: 'Nunito', sans-serif; font-size: 22px; font-weight: 700; line-height: 1.25; }
+.header-left .sub { font-size: 13px; color: var(--sub); margin-top: 2px; }
+.header-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; position: relative; }
+
+/* ── AUTH DROPDOWN ── */
+.auth-wrap { position: relative; list-style: none; }
+.auth-btn {
+  font-size: 12px; font-weight: 500; padding: 5px 10px;
+  border-radius: var(--r-sm); border: 1px solid var(--border);
+  color: var(--sub); background: var(--card);
+  cursor: pointer; white-space: nowrap;
+  font-family: 'Inter', sans-serif;
+  transition: border-color .15s;
+}
+.auth-btn:hover { border-color: var(--accent); color: var(--accent); }
+.auth-btn.logged { color: var(--accent); border-color: var(--accent); }
+
+.auth-dd {
+  position: absolute; top: calc(100% + 8px); right: 0;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r); min-width: 220px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.14);
+  opacity: 0; pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity .15s, transform .15s;
+  z-index: 100;
+}
+.auth-dd.open { opacity: 1; pointer-events: all; transform: translateY(0); }
+.auth-dd-title { padding: 12px 14px 4px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; }
+.auth-dd-form { padding: 4px 14px 12px; }
+.auth-dd-form input {
+  font-family: 'Inter', sans-serif; font-size: 13px;
+  padding: 9px 12px; margin-bottom: 8px; width: 100%;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg); color: var(--ink);
+}
+.auth-dd-form input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.auth-dd-err { color: var(--danger); font-size: 12px; margin: 0 0 8px; display: none; font-weight: 500; }
+.auth-dd-btn {
+  width: 100%; padding: 9px; background: var(--accent); color: var(--accent-text);
+  border: none; border-radius: var(--r-sm); font-size: 13px; font-weight: 600;
+  font-family: 'Nunito', sans-serif; cursor: pointer; transition: opacity .12s;
+}
+.auth-dd-btn:hover { opacity: .86; }
+.auth-dd-sep { height: 1px; background: var(--border); margin: 6px 0; }
+.auth-dd-link {
+  display: block; padding: 10px 14px; border-radius: 10px;
+  font-size: 13px; color: var(--sub); cursor: pointer;
+  transition: background .15s; border: none; background: none;
+  width: 100%; text-align: left; font-family: inherit;
+}
+.auth-dd-link:hover { background: var(--off); }
+.auth-dd-user { padding: 10px 14px; }
+.auth-dd-name { font-weight: 700; font-size: 14px; color: var(--ink); }
+.auth-dd-role { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* ── ASSIGNATURES BTN ── */
+.badge-btn {
+  font-size: 12px; font-weight: 500; padding: 5px 10px;
+  border-radius: var(--r-sm); border: 1px solid var(--accent);
+  color: var(--accent); background: var(--card);
+  cursor: pointer; font-family: 'Inter', sans-serif;
+  transition: background .12s;
+}
+.badge-btn:hover { background: var(--accent-lt); }
+
+/* ── LEGEND ── */
+.legend { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 14px; }
+.chip { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 99px; border: 2px solid transparent; color: rgba(0,0,0,.7); cursor: pointer; transition: opacity .12s, border-color .12s; white-space: nowrap; }
+.chip.off { opacity: .3; }
+.chip.sel { border-color: rgba(0,0,0,.4); }
+
+/* ── CALENDAR CARD ── */
+.cal-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 16px 14px 12px; box-shadow: var(--shadow); margin-bottom: 14px; }
+.nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.nav h2 { font-family: 'Nunito', sans-serif; font-size: 18px; font-weight: 700; text-transform: capitalize; }
+.nav-btn { background: var(--off); border: 1px solid var(--border); color: var(--sub); width: 32px; height: 32px; border-radius: var(--r-sm); font-size: 15px; cursor: pointer; transition: background .12s; display: flex; align-items: center; justify-content: center; font-family: inherit; }
+.nav-btn:hover:not(:disabled) { background: var(--border); }
+.nav-btn:disabled { opacity: .25; cursor: default; }
+
+/* ── GRID ── */
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.day-name { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; padding: 3px 0 6px; }
+.cell { min-height: 80px; border-radius: 10px; background: var(--off); padding: 5px 5px 4px; cursor: pointer; overflow: hidden; border: 2px solid transparent; transition: border-color .1s; }
+.cell.blank { background: transparent; cursor: default; border-color: transparent !important; }
+.cell.today { background: var(--today); border-color: var(--today-ring) !important; }
+.cell.wknd { opacity: .7; }
+.cell:not(.blank):hover { border-color: var(--accent); }
+.cell-num { font-size: 12px; font-weight: 500; color: var(--sub); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+.cell.today .cell-num { color: var(--ink); font-weight: 600; }
+.ev-pill { font-size: 10px; border-radius: 5px; padding: 1px 5px; margin-bottom: 2px; color: rgba(0,0,0,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; font-weight: 500; }
+.ev-pill.exam { font-weight: 700; outline: 2px solid var(--danger); outline-offset: -1px; }
+.more-pill { font-size: 10px; color: var(--muted); font-weight: 500; }
+
+@media (max-width: 540px) {
+  .cell { min-height: 52px; }
+  .ev-pill { font-size: 0; height: 7px; padding: 0; margin-bottom: 3px; border-radius: 3px; }
+  .ev-pill.exam { height: 9px; }
+}
+
+/* ── BOTTOM PANELS ── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+.mini-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); }
+.mini-card h3 { font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 11px; color: var(--sub); letter-spacing: .07em; text-transform: uppercase; margin-bottom: 10px; }
+.ev-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.ev-row:last-child { border-bottom: none; }
+.ev-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+.ev-date { font-size: 11px; color: var(--muted); min-width: 68px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.ev-text { font-size: 13px; flex: 1; min-width: 0; line-height: 1.4; }
+.ev-text strong { font-weight: 600; }
+.type-label { font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--muted); display: block; margin-top: 1px; }
+.type-label.exam-label { color: var(--danger); }
+.empty-msg { font-size: 13px; color: var(--muted); padding: 4px 0; }
+
+/* ── MODALS ── */
+.overlay { position: fixed; inset: 0; background: rgba(10,8,5,.5); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
+.modal { background: var(--card); border-radius: 18px; padding: 20px; width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 48px rgba(0,0,0,.24), 0 0 0 1px var(--border); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.modal-title { font-family: 'Nunito', sans-serif; font-size: 16px; font-weight: 700; }
+.close-btn { background: var(--off); border: 1px solid var(--border); color: var(--sub); width: 28px; height: 28px; border-radius: var(--r-sm); font-size: 14px; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; }
+.close-btn:hover { background: var(--border); }
+select, input[type=text], input[type=date] { font-family: 'Inter', sans-serif; font-size: 14px; padding: 8px 12px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg); color: var(--ink); width: 100%; margin-top: 6px; appearance: none; }
+select:focus, input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+input[type=color] { width: 40px; height: 34px; padding: 2px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
+label { font-size: 12px; color: var(--sub); font-weight: 500; display: block; margin-top: 12px; }
+.btn-primary { background: var(--accent); color: var(--accent-text); border: none; border-radius: var(--r-sm); padding: 9px 16px; font-size: 14px; font-weight: 600; font-family: 'Nunito', sans-serif; cursor: pointer; margin-top: 12px; transition: opacity .12s; }
+.btn-primary:hover { opacity: .86; }
+.btn-ghost { background: var(--off); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 9px 16px; font-size: 14px; font-weight: 500; font-family: 'Nunito', sans-serif; cursor: pointer; margin-top: 12px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.modal-ev-row { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.modal-ev-row:last-child { border-bottom: none; }
+.del-btn { background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 3px 5px; border-radius: 6px; font-family: inherit; flex-shrink: 0; }
+.del-btn:hover { background: var(--danger-lt); color: var(--danger); }
+.subj-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.subj-row input[type=text] { margin-top: 0; }
+.form-divider { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 99px; font-size: 12px; font-weight: 500; z-index: 200; pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════
+   CONFIGURACIÓ — canvia aquí la clau
+   ═══════════════════════════════════ */
+const EDITOR_PASSWORD = 'claseadmin2026';
+
+/* ── Rang de mesos ── */
+const START_YEAR = 2026, START_MONTH = 11; // Desembre 2026
+const END_YEAR   = 2028, END_MONTH   = 5;  // Juny 2028
+const MAX_IDX = (END_YEAR - START_YEAR) * 12 + (END_MONTH - START_MONTH); // 18
+
+const MONTHS    = ['Gener','Febrer','Març','Abril','Maig','Juny','Juliol','Agost','Setembre','Octubre','Novembre','Desembre'];
+const DAY_NAMES = ['Dl','Dt','Dc','Dj','Dv','Ds','Dg'];
+const DAY_FULL  = ['Diumenge','Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte'];
+const TYPE_LABEL = { d:'Deures', e:'Examen', t:'Treball', a:'Avís' };
+
+const DEFAULT_SUBJECTS = [
+  {n:'Català',       c:'#ffd6e0'},{n:'Castellà',      c:'#ffe3c2'},
+  {n:'Anglès',       c:'#fff3b0'},{n:'Filosofia',     c:'#e4d4ff'},
+  {n:'Ed. Física',   c:'#c9f2d0'},{n:'Matemàtiques',  c:'#bfe3ff'},
+  {n:'Física',       c:'#c6f0ec'},{n:'Química',       c:'#d5f5a8'},
+  {n:'Biologia',     c:'#a8e6c1'},{n:'Història',      c:'#f4d0b0'},
+  {n:'Tecnologia',   c:'#cfd8ff'},{n:'Dibuix',        c:'#ffc9ec'},
+  {n:'Tutoria',      c:'#e0e0e0'},{n:'Assignatura 14',c:'#ffb3a7'},
+  {n:'Assignatura 15',c:'#b5ead7'},{n:'Assignatura 16',c:'#c7ceea'},
+  {n:'Assignatura 17',c:'#ffdac1'},{n:'Assignatura 18',c:'#e2f0cb'}
+];
+
+/* ── Estat ── */
+let DATA = loadData();
+const today = new Date();
+const todayStr = iso(today.getFullYear(), today.getMonth(), today.getDate());
+const rawIdx = (today.getFullYear() - START_YEAR) * 12 + (today.getMonth() - START_MONTH);
+let curIdx = Math.max(0, Math.min(MAX_IDX, rawIdx));
+let filter = null;
+let selDay = null;
+let editingSubj = false;
+let toastTimer = null;
+
+/* ── Auth (sessionStorage) ── */
+function getSession() { try { return sessionStorage.getItem('cal_editor') === '1'; } catch { return false; } }
+function setSession()  { try { sessionStorage.setItem('cal_editor', '1'); } catch {} }
+function clearSession(){ try { sessionStorage.removeItem('cal_editor'); } catch {} }
+let isOwner = getSession();
+
+/* ── Helpers ── */
+function iso(y, m, d) {
+  return y + '-' + String(m + 1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+}
+function idxToYM(idx) {
+  const total = START_MONTH + idx;
+  return { y: START_YEAR + Math.floor(total / 12), m: total % 12 };
+}
+function fmtShort(str) {
+  const [y, m, d] = str.split('-').map(Number);
+  return DAY_FULL[new Date(y, m-1, d).getDay()].slice(0,3) + ' ' + d + ' ' + MONTHS[m-1].slice(0,3).toLowerCase();
+}
+
+/* h() — crea elements DOM; salta atributs null/undefined */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined) continue;       // ← fix clau
+    if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k.startsWith('on')) el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  kids.flat(Infinity).forEach(c => { if (c != null && c !== false) el.append(c); });
+  return el;
+}
+
+function toast(msg) {
+  const old = document.querySelector('.toast');
+  if (old) old.remove();
+  const t = h('div', {class:'toast'}, msg);
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 2200);
+}
+
+/* ── Persistència localStorage ── */
+function loadData() {
+  try { const r = localStorage.getItem('cal-1batxA'); if (r) return JSON.parse(r); }
+  catch {}
+  return { subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)), events: [] };
+}
+function saveData() {
+  try { localStorage.setItem('cal-1batxA', JSON.stringify(DATA)); toast('Desat'); }
+  catch { toast('Error en desar'); }
+}
+
+/* ── Auth dropdown ── */
+function renderAuthDD() {
+  const dd = document.getElementById('authDD');
+  if (!dd) return;
+  if (isOwner) {
+    dd.innerHTML = '';
+    const user = h('div', {class:'auth-dd-user'},
+      h('div', {class:'auth-dd-name'}, 'Editor actiu'),
+      h('div', {class:'auth-dd-role'}, 'Pots afegir i esborrar events')
+    );
+    const sep = h('div', {class:'auth-dd-sep'});
+    const logout = h('button', {class:'auth-dd-link', onclick: () => {
+      clearSession(); isOwner = false;
+      closeAuthDD(); render();
+    }}, 'Tancar sessió');
+    dd.append(user, sep, logout);
+  } else {
+    dd.innerHTML = '';
+    const title = h('div', {class:'auth-dd-title'}, 'Accés editor');
+    const form = h('div', {class:'auth-dd-form'});
+    const passIn = h('input', {type:'password', placeholder:'Contrasenya', autocomplete:'current-password', maxlength:'50'});
+    passIn.addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
+    const errEl = h('p', {class:'auth-dd-err', id:'ddErr'});
+    const btn = h('button', {class:'auth-dd-btn', onclick: tryLogin}, 'Entrar');
+    form.append(passIn, errEl, btn);
+    dd.append(title, form);
+
+    function tryLogin() {
+      const val = passIn.value;
+      if (val === EDITOR_PASSWORD) {
+        setSession(); isOwner = true;
+        closeAuthDD(); render();
+      } else {
+        errEl.textContent = 'Contrasenya incorrecta.';
+        errEl.style.display = 'block';
+        passIn.value = '';
+        passIn.focus();
+      }
+    }
+  }
+}
+
+function toggleAuthDD() {
+  const dd = document.getElementById('authDD');
+  if (!dd) return;
+  const isOpen = dd.classList.contains('open');
+  if (!isOpen) renderAuthDD();
+  dd.classList.toggle('open');
+  if (!isOpen) {
+    setTimeout(() => {
+      const inp = dd.querySelector('input[type=password]');
+      if (inp) inp.focus();
+    }, 50);
+  }
+}
+function closeAuthDD() {
+  const dd = document.getElementById('authDD');
+  if (dd) dd.classList.remove('open');
+}
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('authWrap');
+  if (wrap && !wrap.contains(e.target)) closeAuthDD();
+});
+
+/* ── Render principal ── */
+function getEventsFor(day) {
+  return DATA.events
+    .filter(e => e.d === day && (filter === null || e.s === filter))
+    .sort((a, b) => (b.t === 'e') - (a.t === 'e'));
+}
+
+function render() {
+  const root = document.getElementById('root');
+  root.innerHTML = '';
+  const { y, m } = idxToYM(curIdx);
+  const wrap = h('div', {class:'wrap'});
+
+  /* — Header — */
+  const headerRight = h('div', {class:'header-right'});
+  if (isOwner) {
+    headerRight.appendChild(h('button', {class:'badge-btn', onclick: () => { editingSubj = true; render(); }}, 'Assignatures'));
+  }
+  const authWrap = h('div', {class:'auth-wrap', id:'authWrap'});
+  const authBtn = h('button', {
+    class: 'auth-btn' + (isOwner ? ' logged' : ''),
+    id: 'authBtn',
+    onclick: toggleAuthDD
+  }, isOwner ? 'Editor ▾' : 'Accés editor');
+  const authDD = h('div', {class:'auth-dd', id:'authDD'});
+  authWrap.append(authBtn, authDD);
+  headerRight.appendChild(authWrap);
+
+  wrap.appendChild(h('div', {class:'header'},
+    h('div', {class:'header-left'},
+      h('h1', {}, '1r Batxillerat A'),
+      h('div', {class:'sub'}, 'Deures · exàmens · treballs')
+    ),
+    headerRight
+  ));
+
+  /* — Llegenda — */
+  const legend = h('div', {class:'legend'});
+  DATA.subjects.forEach((s, i) => {
+    const cls = 'chip' + (filter === null ? '' : filter === i ? ' sel' : ' off');
+    legend.appendChild(h('button', {
+      class: cls, style: 'background:' + s.c,
+      onclick: () => { filter = (filter === i) ? null : i; render(); }
+    }, s.n));
+  });
+  wrap.appendChild(legend);
+
+  /* — Calendari — */
+  const calCard = h('div', {class:'cal-card'});
+  calCard.appendChild(h('div', {class:'nav'},
+    h('button', {
+      class: 'nav-btn',
+      disabled: curIdx === 0 ? 'disabled' : null,
+      onclick: () => { if (curIdx > 0) { curIdx--; render(); } }
+    }, '‹'),
+    h('h2', {}, MONTHS[m] + ' ' + y),
+    h('button', {
+      class: 'nav-btn',
+      disabled: curIdx === MAX_IDX ? 'disabled' : null,
+      onclick: () => { if (curIdx < MAX_IDX) { curIdx++; render(); } }
+    }, '›')
+  ));
+
+  const grid = h('div', {class:'grid'});
+  DAY_NAMES.forEach(d => grid.appendChild(h('div', {class:'day-name'}, d)));
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  for (let i = 0; i < firstDow; i++) grid.appendChild(h('div', {class:'cell blank'}));
+  for (let d = 1; d <= daysInMonth; d++) {
+    const k = iso(y, m, d);
+    const dow = (firstDow + d - 1) % 7;
+    const evs = getEventsFor(k);
+    const cell = h('div', {
+      class: 'cell' + (k === todayStr ? ' today' : '') + (dow > 4 ? ' wknd' : ''),
+      onclick: () => { selDay = k; render(); }
+    }, h('div', {class:'cell-num'}, d));
+    evs.slice(0, 3).forEach(ev => cell.appendChild(h('div', {
+      class: 'ev-pill' + (ev.t === 'e' ? ' exam' : ''),
+      style: 'background:' + DATA.subjects[ev.s].c
+    }, DATA.subjects[ev.s].n)));
+    if (evs.length > 3) cell.appendChild(h('div', {class:'more-pill'}, '+' + (evs.length - 3)));
+    grid.appendChild(cell);
+  }
+  calCard.appendChild(grid);
+  wrap.appendChild(calCard);
+
+  /* — Panells inferiors — */
+  const t7 = new Date(today.getTime() + 7 * 86400000);
+  const endStr = iso(t7.getFullYear(), t7.getMonth(), t7.getDate());
+  const nextWeek = DATA.events
+    .filter(e => e.d >= todayStr && e.d <= endStr && (filter === null || e.s === filter))
+    .sort((a, b) => a.d.localeCompare(b.d));
+  const nextExams = DATA.events
+    .filter(e => e.t === 'e' && e.d >= todayStr && (filter === null || e.s === filter))
+    .sort((a, b) => a.d.localeCompare(b.d)).slice(0, 6);
+
+  function makePanel(title, items) {
+    const panel = h('div', {class:'mini-card'}, h('h3', {}, title));
+    if (!items.length) panel.appendChild(h('div', {class:'empty-msg'}, 'Res per aquí'));
+    items.forEach(ev => {
+      const s = DATA.subjects[ev.s];
+      panel.appendChild(h('div', {class:'ev-row'},
+        h('div', {class:'ev-dot', style:'background:'+s.c}),
+        h('div', {class:'ev-date'}, fmtShort(ev.d)),
+        h('div', {class:'ev-text'},
+          h('strong', {}, s.n), ' — ' + ev.x,
+          h('span', {class:'type-label'+(ev.t==='e'?' exam-label':'')}, TYPE_LABEL[ev.t])
+        )
+      ));
+    });
+    return panel;
+  }
+  const twoCol = h('div', {class:'two-col'});
+  twoCol.appendChild(makePanel('Propers 7 dies', nextWeek));
+  twoCol.appendChild(makePanel('Propers exàmens', nextExams));
+  wrap.appendChild(twoCol);
+  root.appendChild(wrap);
+
+  /* — Modal dia — */
+  if (selDay) {
+    const allEvs = DATA.events.filter(e => e.d === selDay);
+    const mb = h('div', {class:'modal', onclick: e => e.stopPropagation()},
+      h('div', {class:'modal-header'},
+        h('div', {class:'modal-title'}, fmtShort(selDay)),
+        h('button', {class:'close-btn', onclick: () => { selDay = null; render(); }}, '×')
+      )
+    );
+    if (!allEvs.length) mb.appendChild(h('div', {class:'empty-msg', style:'padding:4px 0 12px'}, 'Res apuntat aquest dia.'));
+    allEvs.forEach(ev => {
+      const s = DATA.subjects[ev.s];
+      mb.appendChild(h('div', {class:'modal-ev-row'},
+        h('div', {class:'ev-dot', style:'background:'+s.c}),
+        h('div', {class:'ev-text', style:'flex:1'},
+          h('strong', {}, s.n), ' — ' + ev.x,
+          h('span', {class:'type-label'+(ev.t==='e'?' exam-label':'')}, TYPE_LABEL[ev.t])
+        ),
+        isOwner ? h('button', {class:'del-btn', onclick: () => {
+          DATA.events = DATA.events.filter(z => z !== ev);
+          saveData(); render();
+        }}, '×') : null
+      ));
+    });
+    if (isOwner) {
+      const selSubj = h('select', {});
+      DATA.subjects.forEach((s, i) => selSubj.appendChild(h('option', {value:i}, s.n)));
+      const selType = h('select', {});
+      Object.entries(TYPE_LABEL).forEach(([k, v]) => selType.appendChild(h('option', {value:k}, v)));
+      const txtIn = h('input', {type:'text', placeholder:'Descripció (ex: pàg. 42–46)'});
+      mb.appendChild(h('div', {class:'form-divider'},
+        h('label', {}, 'Assignatura'), selSubj,
+        h('label', {}, 'Tipus'), selType,
+        h('label', {}, 'Descripció'), txtIn,
+        h('div', {class:'btn-row'},
+          h('button', {class:'btn-primary', onclick: () => {
+            if (!txtIn.value.trim()) return;
+            DATA.events.push({d: selDay, s: +selSubj.value, t: selType.value, x: txtIn.value.trim()});
+            saveData(); render();
+          }}, 'Afegeix'),
+          h('button', {class:'btn-ghost', onclick: () => { selDay = null; render(); }}, 'Tanca')
+        )
+      ));
+    } else {
+      mb.appendChild(h('div', {class:'btn-row', style:'margin-top:12px'},
+        h('button', {class:'btn-ghost', onclick: () => { selDay = null; render(); }}, 'Tanca')
+      ));
+    }
+    root.appendChild(h('div', {class:'overlay', onclick: () => { selDay = null; render(); }}, mb));
+  }
+
+  /* — Modal assignatures — */
+  if (editingSubj) {
+    const rows = [];
+    const mb = h('div', {class:'modal', onclick: e => e.stopPropagation()},
+      h('div', {class:'modal-header'},
+        h('div', {class:'modal-title'}, 'Assignatures'),
+        h('button', {class:'close-btn', onclick: () => { editingSubj = false; render(); }}, '×')
+      )
+    );
+    DATA.subjects.forEach(s => {
+      const nameIn = h('input', {type:'text', value: s.n, style:'margin-top:0;flex:1;min-width:0'});
+      const colIn  = h('input', {type:'color', value: s.c});
+      rows.push([nameIn, colIn]);
+      mb.appendChild(h('div', {class:'subj-row'}, colIn, nameIn));
+    });
+    mb.appendChild(h('div', {class:'btn-row', style:'margin-top:8px'},
+      h('button', {class:'btn-primary', onclick: () => {
+        rows.forEach(([n, c], i) => {
+          DATA.subjects[i].n = n.value.trim() || DATA.subjects[i].n;
+          DATA.subjects[i].c = c.value;
+        });
+        editingSubj = false; saveData(); render();
+      }}, 'Desa'),
+      h('button', {class:'btn-ghost', onclick: () => { editingSubj = false; render(); }}, 'Cancel·la')
+    ));
+    root.appendChild(h('div', {class:'overlay', onclick: () => { editingSubj = false; render(); }}, mb));
+  }
+}
+
+render();
+</script>
+</body>
+</html>
