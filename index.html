@@ -188,8 +188,23 @@ label { font-size: 12px; color: var(--sub); font-weight: 500; display: block; ma
 <body>
 <div id="root"></div>
 
+<!-- Firebase SDK (compat) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
 <script>
 'use strict';
+
+/* ── Firebase / Firestore ── */
+firebase.initializeApp({
+  apiKey: "AIzaSyDA6vPJVFDWrDT0vYnmEnSJ0Kb7LQgPhCQ",
+  authDomain: "carles-portfolio-analytics.firebaseapp.com",
+  projectId: "carles-portfolio-analytics",
+  storageBucket: "carles-portfolio-analytics.firebasestorage.app",
+  messagingSenderId: "739315666677",
+  appId: "1:739315666677:web:cc530b6f8d5a1689adffbc"
+});
+const db = firebase.firestore();
 
 /* ═══════════════════════════════════
    HASH SHA-256 de la contrasenya
@@ -260,7 +275,7 @@ const DEFAULT_SUBJECTS = [
 ];
 
 /* ── Estat ── */
-let DATA = loadData();
+let DATA = { subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)), events: [] };
 const today = new Date();
 const todayStr = iso(today.getFullYear(), today.getMonth(), today.getDate());
 const rawIdx = (today.getFullYear() - START_YEAR) * 12 + (today.getMonth() - START_MONTH);
@@ -312,15 +327,11 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.remove(), 2200);
 }
 
-/* ── Persistència localStorage ── */
-function loadData() {
-  try { const r = localStorage.getItem('cal-1batxA'); if (r) return JSON.parse(r); }
-  catch {}
-  return { subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)), events: [] };
-}
-function saveData() {
-  try { localStorage.setItem('cal-1batxA', JSON.stringify(DATA)); toast('Desat'); }
-  catch { toast('Error en desar'); }
+/* ── Persistència Firestore ── */
+function saveSubjects() {
+  db.collection('config').doc('subjects').set({list: DATA.subjects})
+    .then(() => toast('Desat'))
+    .catch(() => toast('Error en desar'));
 }
 
 /* ── Auth dropdown ── */
@@ -575,8 +586,7 @@ function render() {
           h('span', {class:'type-label'+(ev.t==='e'?' exam-label':'')}, TYPE_LABEL[ev.t])
         ),
         isOwner ? h('button', {class:'del-btn', onclick: () => {
-          DATA.events = DATA.events.filter(z => z !== ev);
-          saveData(); render();
+          db.collection('events').doc(ev.id).delete();
         }}, '×') : null
       ));
     });
@@ -593,8 +603,7 @@ function render() {
         h('div', {class:'btn-row'},
           h('button', {class:'btn-primary', onclick: () => {
             if (!txtIn.value.trim()) return;
-            DATA.events.push({d: selDay, s: +selSubj.value, t: selType.value, x: txtIn.value.trim()});
-            saveData(); render();
+            db.collection('events').add({d: selDay, s: +selSubj.value, t: selType.value, x: txtIn.value.trim()}); selDay = null; render();
           }}, 'Afegeix'),
           h('button', {class:'btn-ghost', onclick: () => { selDay = null; render(); }}, 'Tanca')
         )
@@ -628,7 +637,7 @@ function render() {
           DATA.subjects[i].n = n.value.trim() || DATA.subjects[i].n;
           DATA.subjects[i].c = c.value;
         });
-        editingSubj = false; saveData(); render();
+        editingSubj = false; saveSubjects(); render();
       }}, 'Desa'),
       h('button', {class:'btn-ghost', onclick: () => { editingSubj = false; render(); }}, 'Cancel·la')
     ));
@@ -637,6 +646,16 @@ function render() {
 }
 
 render();
+
+/* ── Listeners en temps real ── */
+db.collection('events').onSnapshot(snap => {
+  DATA.events = snap.docs.map(doc => ({id: doc.id, ...doc.data()}));
+  render();
+});
+db.collection('config').doc('subjects').onSnapshot(doc => {
+  if (doc.exists) DATA.subjects = doc.data().list;
+  render();
+});
 </script>
 </body>
 </html>
