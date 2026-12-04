@@ -933,7 +933,12 @@ db.collection('events').onSnapshot(
 );
 db.collection('config').doc('subjects').onSnapshot(
   doc => {
-    if (doc.exists) DATA.subjects = doc.data().list;
+    if (doc.exists) {
+      const saved = doc.data().list;
+      const names = new Set(saved.map(s => s.n));
+      const merged = [...saved, ...DEFAULT_SUBJECTS.filter(s => !names.has(s.n))];
+      DATA.subjects = merged;
+    }
     render();
   },
   err => {
