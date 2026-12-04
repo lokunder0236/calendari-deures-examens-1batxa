@@ -475,7 +475,6 @@ function render() {
 
   /* — Header — */
   const headerRight = h('div', {class:'header-right'});
-  headerRight.appendChild(h('button', {class:'badge-btn', onclick: () => { statsOpen = true; render(); }}, 'Estadístiques'));
   if (isOwner) {
     headerRight.appendChild(h('button', {class:'badge-btn', onclick: () => { editingSubj = true; render(); }}, 'Assignatures'));
   }
@@ -684,11 +683,12 @@ if (!sessionStorage.getItem('cal_visit')) {
     .catch(() => {});
 }
 
-/* ── Modal estadístiques (Cmd+Shift+0) ── */
+/* ── Estadístiques (Cmd+Shift+0, només editor) ── */
 document.addEventListener('keydown', e => {
-  if (e.metaKey && e.shiftKey && e.code === 'Digit0') {
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === '0' && isOwner) {
     e.preventDefault();
-    openVisitsModal();
+    statsOpen = true;
+    render();
   }
 });
 
