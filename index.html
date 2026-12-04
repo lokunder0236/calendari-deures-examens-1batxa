@@ -271,7 +271,8 @@ const MONTHS    = ['Gener','Febrer','Març','Abril','Maig','Juny','Juliol','Agos
 const DAY_NAMES = ['Dl','Dt','Dc','Dj','Dv','Ds','Dg'];
 const DAY_FULL  = ['Diumenge','Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte'];
 const TYPE_LABEL = { d:'Deures', e:'Examen', t:'Treball', a:'Avís' };
-const SPECIAL_SUBJ = new Set(['FESTA', 'SORTIDA']);
+const SPECIAL_SUBJ = new Set(['FESTA', 'SORTIDA']); // sense tipus
+const NO_DESC_SUBJ  = new Set(['FESTA']);             // sense descripció
 
 const DEFAULT_SUBJECTS = [
   {n:'Català',       c:'#ffd6e0'},{n:'Castellà',      c:'#ffe3c2'},
@@ -571,12 +572,14 @@ function render() {
     items.forEach(ev => {
       const s = DATA.subjects[ev.s];
       const isSpecial = SPECIAL_SUBJ.has(s?.n);
+      const noDesc    = NO_DESC_SUBJ.has(s?.n);
       panel.appendChild(h('div', {class:'ev-row'},
         h('div', {class:'ev-dot', style:'background:'+(s?.c||'#eee')}),
         h('div', {class:'ev-date'}, fmtShort(ev.d)),
         h('div', {class:'ev-text'},
           h('strong', {}, s?.n || ''),
-          ...(isSpecial ? [] : [' — ' + ev.x, h('span', {class:'type-label'+(ev.t==='e'?' exam-label':'')}, TYPE_LABEL[ev.t])])
+          ...(noDesc   ? [] : [' — ' + ev.x]),
+          ...(isSpecial ? [] : [h('span', {class:'type-label'+(ev.t==='e'?' exam-label':'')}, TYPE_LABEL[ev.t])])
         )
       ));
     });
@@ -633,11 +636,13 @@ function render() {
     allEvs.forEach(ev => {
       const s = DATA.subjects[ev.s];
       const isSpecial = SPECIAL_SUBJ.has(s?.n);
+      const noDesc    = NO_DESC_SUBJ.has(s?.n);
       mb.appendChild(h('div', {class:'modal-ev-row'},
         h('div', {class:'ev-dot', style:'background:'+(s?.c||'#eee')}),
         h('div', {class:'ev-text', style:'flex:1'},
           h('strong', {}, s?.n || ''),
-          ...(isSpecial ? [] : [' — ' + ev.x, h('span', {class:'type-label'+(ev.t==='e'?' exam-label':'')}, TYPE_LABEL[ev.t])])
+          ...(noDesc  ? [] : [' — ' + ev.x]),
+          ...(isSpecial ? [] : [h('span', {class:'type-label'+(ev.t==='e'?' exam-label':'')}, TYPE_LABEL[ev.t])])
         ),
         isOwner ? h('button', {class:'del-btn', onclick: () => {
           db.collection('events').doc(ev.id).delete();
@@ -654,9 +659,11 @@ function render() {
       const lblDesc = h('label', {}, 'Descripció');
 
       function updateSpecialMode() {
-        const isSpecial = SPECIAL_SUBJ.has(DATA.subjects[+selSubj.value]?.n);
-        lblType.style.display = selType.style.display = isSpecial ? 'none' : '';
-        lblDesc.style.display = txtIn.style.display   = isSpecial ? 'none' : '';
+        const sn = DATA.subjects[+selSubj.value]?.n;
+        lblType.style.display = selType.style.display = SPECIAL_SUBJ.has(sn) ? 'none' : '';
+        lblDesc.style.display = txtIn.style.display   = NO_DESC_SUBJ.has(sn)  ? 'none' : '';
+        if (NO_DESC_SUBJ.has(sn)) txtIn.value = '';
+        else if (!txtIn.placeholder) txtIn.placeholder = 'Descripció (ex: pàg. 42–46)';
       }
       selSubj.addEventListener('change', updateSpecialMode);
       updateSpecialMode();
@@ -667,9 +674,11 @@ function render() {
         lblDesc, txtIn,
         h('div', {class:'btn-row'},
           h('button', {class:'btn-primary', onclick: () => {
-            const isSpecial = SPECIAL_SUBJ.has(DATA.subjects[+selSubj.value]?.n);
-            if (!isSpecial && !txtIn.value.trim()) return;
-            db.collection('events').add({d: selDay, s: +selSubj.value, t: isSpecial ? 'a' : selType.value, x: isSpecial ? '' : txtIn.value.trim()});
+            const sn = DATA.subjects[+selSubj.value]?.n;
+            const isSpecial = SPECIAL_SUBJ.has(sn);
+            const noDesc    = NO_DESC_SUBJ.has(sn);
+            if (!noDesc && !txtIn.value.trim()) return;
+            db.collection('events').add({d: selDay, s: +selSubj.value, t: isSpecial ? 'a' : selType.value, x: noDesc ? '' : txtIn.value.trim()});
             selDay = null; render();
           }}, 'Afegeix'),
           h('button', {class:'btn-ghost', onclick: () => { selDay = null; render(); }}, 'Tanca')
