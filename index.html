@@ -592,9 +592,18 @@ function render() {
         h('div', {class:'chart-card'}, h('h3', {}, 'Evolució setmanal'),       h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-temps'})))
       ),
       h('div', {class:'chart-card', style:'margin-top:14px'},
-        h('h3', {}, 'Visites (últims 30 dies)'),
-        h('div', {id:'visit-summary', style:'font-size:12px;color:var(--sub);margin-bottom:8px'}, 'Carregant...'),
-        h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-visits'}))
+        h('h3', {}, 'Visites'),
+        h('div', {id:'visit-summary', style:'font-size:12px;color:var(--sub);margin-bottom:12px'}, 'Carregant...'),
+        h('div', {class:'stats-grid'},
+          h('div', {},
+            h('h3', {style:'font-size:9px;font-weight:700;color:var(--sub);letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px'}, 'Últims 30 dies'),
+            h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-visits'}))
+          ),
+          h('div', {},
+            h('h3', {style:'font-size:9px;font-weight:700;color:var(--sub);letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px'}, 'Hora del dia'),
+            h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-visits-hour'}))
+          )
+        )
       )
     );
     root.appendChild(h('div', {class:'overlay', onclick: () => { statsOpen = false; render(); }}, mb));
@@ -768,10 +777,11 @@ function drawCharts() {
   DATA.events.forEach(ev => { if (ev.s >= 0 && ev.s < perSubj.length) perSubj[ev.s]++; });
   _charts.push(new Chart(document.getElementById('ch-subj'), {
     type: 'bar',
-    data: { labels: DATA.subjects.map(s => s.n), datasets: [{ data: perSubj, backgroundColor: DATA.subjects.map(s => s.c), borderRadius: 6, borderSkipped: false }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+    data: { labels: DATA.subjects.map(s => s.n), datasets: [{ label: 'Tasques', data: perSubj, backgroundColor: DATA.subjects.map(s => s.c), borderRadius: 6, borderSkipped: false }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, position: 'top', labels: { color: sub, boxWidth: 10, padding: 8, font: { size: 10 }, generateLabels: chart => chart.data.labels.map((l,i) => ({ text: l, fillStyle: chart.data.datasets[0].backgroundColor[i], strokeStyle: 'transparent', index: i })) } } },
       indexAxis: 'y',
-      scales: { x: baseScales.x, y: { ticks: { color: ink, font: { size: 10 } }, grid: { color: 'transparent' } } } }
+      scales: { x: baseScales.x, y: { display: false } } }
   }));
 
   /* 2 — Per tipus */
@@ -793,8 +803,12 @@ function drawCharts() {
   _charts.push(new Chart(document.getElementById('ch-dow'), {
     type: 'bar',
     data: { labels: DOW,
-      datasets: [{ data: perDow, backgroundColor: perDow.map((_,i) => i < 5 ? '#a5b4fc' : '#fca5a5'), borderRadius: 6, borderSkipped: false }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      datasets: [
+        { label: 'Laborable', data: perDow.map((v,i) => i < 5 ? v : null), backgroundColor: '#a5b4fc', borderRadius: 6, borderSkipped: false },
+        { label: 'Cap de setmana', data: perDow.map((v,i) => i >= 5 ? v : null), backgroundColor: '#fca5a5', borderRadius: 6, borderSkipped: false }
+      ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, position: 'top', labels: { color: sub, boxWidth: 11, padding: 10, font: { size: 11 } } } },
       scales: { x: { ticks: { color: sub, font: { size: 12 } }, grid: { color: 'transparent' } }, y: { ...baseScales.y } } }
   }));
 
@@ -810,30 +824,34 @@ function drawCharts() {
   _charts.push(new Chart(document.getElementById('ch-temps'), {
     type: 'line',
     data: { labels: wks.map(k => { const d = new Date(k+'T12:00:00'); return d.getDate()+'/'+(d.getMonth()+1); }),
-      datasets: [{ data: wks.map(k => weekMap[k]), borderColor: '#818cf8', backgroundColor: '#818cf820',
+      datasets: [{ label: 'Tasques per setmana', data: wks.map(k => weekMap[k]), borderColor: '#818cf8', backgroundColor: '#818cf820',
         fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#818cf8' }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, position: 'top', labels: { color: sub, boxWidth: 11, padding: 10, font: { size: 11 } } } },
       scales: { x: { ...baseScales.x, ticks: { color: sub, font: { size: 10 }, maxRotation: 45 } }, y: { ...baseScales.y } } }
   }));
 }
 
 function drawVisits() {
-  const summary = document.getElementById('visit-summary');
-  const canvas  = document.getElementById('ch-visits');
-  if (!summary || !canvas) return;
+  const summary   = document.getElementById('visit-summary');
+  const canvas    = document.getElementById('ch-visits');
+  const canvasHr  = document.getElementById('ch-visits-hour');
+  if (!summary || !canvas || !canvasHr) return;
   const st     = getComputedStyle(document.documentElement);
   const sub    = st.getPropertyValue('--sub').trim();
   const border = st.getPropertyValue('--border').trim();
 
-  db.collection('visits').orderBy('t', 'desc').limit(500).get().then(snap => {
-    const now   = new Date();
+  db.collection('visits').orderBy('t', 'desc').limit(1000).get().then(snap => {
+    const now    = new Date();
     const cutoff = new Date(now); cutoff.setDate(now.getDate() - 29);
-    const byDay = {};
+    const byDay  = {};
+    const byHour = Array(24).fill(0);
     let totalAll = snap.size, total30 = 0;
 
     snap.docs.forEach(doc => {
       const t = doc.data().t?.toDate();
       if (!t) return;
+      byHour[t.getHours()]++;
       if (t >= cutoff) {
         const key = t.toISOString().slice(0,10);
         byDay[key] = (byDay[key]||0) + 1;
@@ -849,17 +867,49 @@ function drawVisits() {
 
     summary.textContent = `Total: ${totalAll} visites · Últims 30 dies: ${total30}`;
 
+    /* Gràfica dies */
     if (canvas._visitChart) canvas._visitChart.destroy();
     canvas._visitChart = new Chart(canvas, {
       type: 'bar',
       data: {
         labels: days.map(k => { const d = new Date(k+'T12:00:00'); return d.getDate()+'/'+(d.getMonth()+1); }),
-        datasets: [{ data: days.map(k => byDay[k]||0),
+        datasets: [{ label: 'Visites per dia', data: days.map(k => byDay[k]||0),
           backgroundColor: '#34d399', borderRadius: 4, borderSkipped: false }]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: 'top', labels: { color: sub, boxWidth: 11, padding: 8, font: { size: 11 } } } },
         scales: {
           x: { ticks: { color: sub, font: { size: 9 }, maxRotation: 45 }, grid: { color: 'transparent' } },
+          y: { ticks: { color: sub, font: { size: 11 } }, grid: { color: border }, beginAtZero: true }
+        }
+      }
+    });
+
+    /* Gràfica hores del dia */
+    const hourColors = byHour.map((_, h) =>
+      h >= 7  && h < 9  ? '#fde68a' :  /* matí */
+      h >= 9  && h < 14 ? '#86efac' :  /* classe */
+      h >= 14 && h < 17 ? '#93c5fd' :  /* tarda */
+      h >= 17 && h < 21 ? '#c4b5fd' :  /* vespre */
+      '#6b7280'                          /* nit */
+    );
+    if (canvasHr._visitChart) canvasHr._visitChart.destroy();
+    canvasHr._visitChart = new Chart(canvasHr, {
+      type: 'bar',
+      data: {
+        labels: Array.from({length:24}, (_,h) => h + 'h'),
+        datasets: [
+          { label: 'Matí (7–9h)',   data: byHour.map((v,h) => h>=7&&h<9  ? v : null), backgroundColor: '#fde68a', borderRadius: 3, borderSkipped: false },
+          { label: 'Classe (9–14h)',data: byHour.map((v,h) => h>=9&&h<14 ? v : null), backgroundColor: '#86efac', borderRadius: 3, borderSkipped: false },
+          { label: 'Tarda (14–17h)',data: byHour.map((v,h) => h>=14&&h<17? v : null), backgroundColor: '#93c5fd', borderRadius: 3, borderSkipped: false },
+          { label: 'Vespre (17–21h)',data:byHour.map((v,h) => h>=17&&h<21? v : null), backgroundColor: '#c4b5fd', borderRadius: 3, borderSkipped: false },
+          { label: 'Nit',           data: byHour.map((v,h) => (h<7||h>=21)? v : null), backgroundColor: '#6b7280', borderRadius: 3, borderSkipped: false }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: 'top', labels: { color: sub, boxWidth: 11, padding: 8, font: { size: 10 } } } },
+        scales: {
+          x: { stacked: false, ticks: { color: sub, font: { size: 9 } }, grid: { color: 'transparent' } },
           y: { ticks: { color: sub, font: { size: 11 } }, grid: { color: border }, beginAtZero: true }
         }
       }
