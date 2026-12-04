@@ -590,10 +590,15 @@ function render() {
         h('div', {class:'chart-card'}, h('h3', {}, 'Distribució per tipus'),   h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-tipus'}))),
         h('div', {class:'chart-card'}, h('h3', {}, 'Dia de la setmana'),       h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-dow'}))),
         h('div', {class:'chart-card'}, h('h3', {}, 'Evolució setmanal'),       h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-temps'})))
+      ),
+      h('div', {class:'chart-card', style:'margin-top:14px'},
+        h('h3', {}, 'Visites (últims 30 dies)'),
+        h('div', {id:'visit-summary', style:'font-size:12px;color:var(--sub);margin-bottom:8px'}, 'Carregant...'),
+        h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-visits'}))
       )
     );
     root.appendChild(h('div', {class:'overlay', onclick: () => { statsOpen = false; render(); }}, mb));
-    setTimeout(drawCharts, 0);
+    setTimeout(() => { drawCharts(); drawVisits(); }, 0);
   }
 
   /* — Modal dia — */
@@ -810,6 +815,56 @@ function drawCharts() {
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: { x: { ...baseScales.x, ticks: { color: sub, font: { size: 10 }, maxRotation: 45 } }, y: { ...baseScales.y } } }
   }));
+}
+
+function drawVisits() {
+  const summary = document.getElementById('visit-summary');
+  const canvas  = document.getElementById('ch-visits');
+  if (!summary || !canvas) return;
+  const st     = getComputedStyle(document.documentElement);
+  const sub    = st.getPropertyValue('--sub').trim();
+  const border = st.getPropertyValue('--border').trim();
+
+  db.collection('visits').orderBy('t', 'desc').limit(500).get().then(snap => {
+    const now   = new Date();
+    const cutoff = new Date(now); cutoff.setDate(now.getDate() - 29);
+    const byDay = {};
+    let totalAll = snap.size, total30 = 0;
+
+    snap.docs.forEach(doc => {
+      const t = doc.data().t?.toDate();
+      if (!t) return;
+      if (t >= cutoff) {
+        const key = t.toISOString().slice(0,10);
+        byDay[key] = (byDay[key]||0) + 1;
+        total30++;
+      }
+    });
+
+    const days = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(now); d.setDate(now.getDate() - i);
+      days.push(d.toISOString().slice(0,10));
+    }
+
+    summary.textContent = `Total: ${totalAll} visites · Últims 30 dies: ${total30}`;
+
+    if (canvas._visitChart) canvas._visitChart.destroy();
+    canvas._visitChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: days.map(k => { const d = new Date(k+'T12:00:00'); return d.getDate()+'/'+(d.getMonth()+1); }),
+        datasets: [{ data: days.map(k => byDay[k]||0),
+          backgroundColor: '#34d399', borderRadius: 4, borderSkipped: false }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: sub, font: { size: 9 }, maxRotation: 45 }, grid: { color: 'transparent' } },
+          y: { ticks: { color: sub, font: { size: 11 } }, grid: { color: border }, beginAtZero: true }
+        }
+      }
+    });
+  }).catch(() => { summary.textContent = 'No s\'han pogut carregar les visites.'; });
 }
 
 /* ── Listeners en temps real ── */
