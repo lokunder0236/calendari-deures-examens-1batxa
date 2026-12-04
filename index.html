@@ -183,11 +183,20 @@ label { font-size: 12px; color: var(--sub); font-weight: 500; display: block; ma
 .subj-row input[type=text] { margin-top: 0; }
 .form-divider { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 99px; font-size: 12px; font-weight: 500; z-index: 200; pointer-events: none; white-space: nowrap; }
+
+/* ── ESTADÍSTIQUES ── */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 600px) { .stats-grid { grid-template-columns: 1fr; } }
+.chart-card { background: var(--off); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 14px 10px; }
+.chart-card h3 { font-family: 'Nunito', sans-serif; font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; margin-bottom: 10px; }
+.chart-wrap { position: relative; height: 190px; }
 </style>
 </head>
 <body>
 <div id="root"></div>
 
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <!-- Firebase SDK (compat) -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -283,7 +292,9 @@ let curIdx = Math.max(0, Math.min(MAX_IDX, rawIdx));
 let filter = null;
 let selDay = null;
 let editingSubj = false;
-let toastTimer = null;
+let statsOpen   = false;
+let toastTimer  = null;
+let _charts     = [];
 
 /* ── Auth (sessionStorage) ── */
 function getSession() { try { return sessionStorage.getItem('cal_editor') === '1'; } catch { return false; } }
@@ -464,6 +475,7 @@ function render() {
 
   /* — Header — */
   const headerRight = h('div', {class:'header-right'});
+  headerRight.appendChild(h('button', {class:'badge-btn', onclick: () => { statsOpen = true; render(); }}, 'Estadístiques'));
   if (isOwner) {
     headerRight.appendChild(h('button', {class:'badge-btn', onclick: () => { editingSubj = true; render(); }}, 'Assignatures'));
   }
@@ -567,6 +579,24 @@ function render() {
   wrap.appendChild(twoCol);
   root.appendChild(wrap);
 
+  /* — Modal estadístiques — */
+  if (statsOpen) {
+    const mb = h('div', {class:'modal', style:'max-width:780px;width:100%', onclick: e => e.stopPropagation()},
+      h('div', {class:'modal-header'},
+        h('div', {class:'modal-title'}, 'Estadístiques'),
+        h('button', {class:'close-btn', onclick: () => { statsOpen = false; render(); }}, '×')
+      ),
+      h('div', {class:'stats-grid'},
+        h('div', {class:'chart-card'}, h('h3', {}, 'Tasques per assignatura'), h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-subj'}))),
+        h('div', {class:'chart-card'}, h('h3', {}, 'Distribució per tipus'),   h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-tipus'}))),
+        h('div', {class:'chart-card'}, h('h3', {}, 'Dia de la setmana'),       h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-dow'}))),
+        h('div', {class:'chart-card'}, h('h3', {}, 'Evolució setmanal'),       h('div', {class:'chart-wrap'}, h('canvas', {id:'ch-temps'})))
+      )
+    );
+    root.appendChild(h('div', {class:'overlay', onclick: () => { statsOpen = false; render(); }}, mb));
+    setTimeout(drawCharts, 0);
+  }
+
   /* — Modal dia — */
   if (selDay) {
     const allEvs = DATA.events.filter(e => e.d === selDay);
@@ -647,15 +677,161 @@ function render() {
 
 render();
 
+/* ── Registre de visita (1 per sessió, sense dades personals) ── */
+if (!sessionStorage.getItem('cal_visit')) {
+  db.collection('visits').add({t: firebase.firestore.FieldValue.serverTimestamp()})
+    .then(() => sessionStorage.setItem('cal_visit', '1'))
+    .catch(() => {});
+}
+
+/* ── Modal estadístiques (Cmd+Shift+0) ── */
+document.addEventListener('keydown', e => {
+  if (e.metaKey && e.shiftKey && e.code === 'Digit0') {
+    e.preventDefault();
+    openVisitsModal();
+  }
+});
+
+function openVisitsModal() {
+  if (document.getElementById('visits-overlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'visits-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:500;display:flex;align-items:center;justify-content:center;';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:var(--bg);border-radius:16px;padding:28px;width:min(560px,92vw);max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.18);';
+  box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><h2 style="margin:0;font-size:18px">Visites al calendari</h2><button id="visits-close" style="background:none;border:none;cursor:pointer;font-size:20px;color:var(--dim)">×</button></div><div id="visit-stats" style="color:var(--dim);font-size:14px">Carregant...</div>';
+  overlay.appendChild(box);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  box.querySelector('#visits-close').addEventListener('click', () => overlay.remove());
+  document.body.appendChild(overlay);
+
+  db.collection('visits').get().then(snap => {
+    const dates = snap.docs.map(d => d.data().t?.toDate()).filter(Boolean);
+    const el = document.getElementById('visit-stats');
+    if (!dates.length) { el.textContent = 'Sense visites registrades.'; return; }
+
+    const byDay = {}, byHour = Array(24).fill(0);
+    dates.forEach(d => {
+      const day = d.toISOString().slice(0,10);
+      byDay[day] = (byDay[day]||0) + 1;
+      byHour[d.getHours()]++;
+    });
+    const days = Object.keys(byDay).sort().slice(-30);
+    const maxDay = Math.max(...days.map(d => byDay[d]));
+    const maxHour = Math.max(...byHour);
+
+    const bar = (h, max, color) => `<div style="flex:1;background:${color};border-radius:2px;height:${max?Math.max(3,Math.round((h/max)*52)):0}px;min-height:${h?3:0}px;"></div>`;
+    const label = (t, v) => `<span title="${t}">${v}</span>`;
+
+    el.innerHTML = `
+      <p style="margin:0 0 16px;font-size:13px">Total: <strong>${dates.length}</strong> visites</p>
+      <p style="margin:0 0 6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Últims 30 dies</p>
+      <div style="display:flex;gap:2px;align-items:flex-end;height:56px;margin-bottom:4px">
+        ${days.map(d => bar(byDay[d], maxDay, 'var(--accent)')).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-bottom:20px">
+        ${label(days[0], days[0]?.slice(5))} ${label(days[days.length-1], days[days.length-1]?.slice(5))}
+      </div>
+      <p style="margin:0 0 6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Per hora del dia</p>
+      <div style="display:flex;gap:1px;align-items:flex-end;height:56px;margin-bottom:4px">
+        ${byHour.map((v,h) => `<div title="${h}h: ${v}" style="flex:1;background:var(--accent);border-radius:1px;height:${maxHour?Math.max(v?2:0,Math.round((v/maxHour)*52)):0}px;"></div>`).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--dim)"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+    `;
+  }).catch(err => {
+    const el = document.getElementById('visit-stats');
+    if (el) el.textContent = 'Error: ' + err.message;
+  });
+}
+
+/* ── Estadístiques ── */
+function drawCharts() {
+  _charts.forEach(c => c.destroy());
+  _charts = [];
+  const st  = getComputedStyle(document.documentElement);
+  const sub    = st.getPropertyValue('--sub').trim();
+  const border = st.getPropertyValue('--border').trim();
+  const ink    = st.getPropertyValue('--ink').trim();
+
+  const baseScales = {
+    x: { ticks: { color: sub, font: { size: 11 } }, grid: { color: border } },
+    y: { ticks: { color: sub, font: { size: 11 } }, grid: { color: border }, beginAtZero: true }
+  };
+
+  /* 1 — Per assignatura */
+  const perSubj = new Array(DATA.subjects.length).fill(0);
+  DATA.events.forEach(ev => { if (ev.s >= 0 && ev.s < perSubj.length) perSubj[ev.s]++; });
+  _charts.push(new Chart(document.getElementById('ch-subj'), {
+    type: 'bar',
+    data: { labels: DATA.subjects.map(s => s.n), datasets: [{ data: perSubj, backgroundColor: DATA.subjects.map(s => s.c), borderRadius: 6, borderSkipped: false }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      indexAxis: 'y',
+      scales: { x: baseScales.x, y: { ticks: { color: ink, font: { size: 10 } }, grid: { color: 'transparent' } } } }
+  }));
+
+  /* 2 — Per tipus */
+  const perType = { d: 0, e: 0, t: 0, a: 0 };
+  DATA.events.forEach(ev => { if (ev.t in perType) perType[ev.t]++; });
+  _charts.push(new Chart(document.getElementById('ch-tipus'), {
+    type: 'doughnut',
+    data: { labels: ['Deures','Examen','Treball','Altres'],
+      datasets: [{ data: [perType.d, perType.e, perType.t, perType.a],
+        backgroundColor: ['#93c5fd','#fca5a5','#86efac','#fde68a'], borderWidth: 0, hoverOffset: 6 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: sub, boxWidth: 11, padding: 10, font: { size: 11 } } } } }
+  }));
+
+  /* 3 — Per dia de la setmana */
+  const DOW = ['Dl','Dt','Dc','Dj','Dv','Ds','Dg'];
+  const perDow = [0,0,0,0,0,0,0];
+  DATA.events.forEach(ev => { const d = new Date(ev.d + 'T12:00:00'); perDow[(d.getDay()+6)%7]++; });
+  _charts.push(new Chart(document.getElementById('ch-dow'), {
+    type: 'bar',
+    data: { labels: DOW,
+      datasets: [{ data: perDow, backgroundColor: perDow.map((_,i) => i < 5 ? '#a5b4fc' : '#fca5a5'), borderRadius: 6, borderSkipped: false }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { ticks: { color: sub, font: { size: 12 } }, grid: { color: 'transparent' } }, y: { ...baseScales.y } } }
+  }));
+
+  /* 4 — Evolució setmanal */
+  const weekMap = {};
+  DATA.events.forEach(ev => {
+    const d = new Date(ev.d + 'T12:00:00');
+    const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay()+6)%7);
+    const key = mon.toISOString().slice(0,10);
+    weekMap[key] = (weekMap[key]||0) + 1;
+  });
+  const wks = Object.keys(weekMap).sort();
+  _charts.push(new Chart(document.getElementById('ch-temps'), {
+    type: 'line',
+    data: { labels: wks.map(k => { const d = new Date(k+'T12:00:00'); return d.getDate()+'/'+(d.getMonth()+1); }),
+      datasets: [{ data: wks.map(k => weekMap[k]), borderColor: '#818cf8', backgroundColor: '#818cf820',
+        fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#818cf8' }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { ...baseScales.x, ticks: { color: sub, font: { size: 10 }, maxRotation: 45 } }, y: { ...baseScales.y } } }
+  }));
+}
+
 /* ── Listeners en temps real ── */
-db.collection('events').onSnapshot(snap => {
-  DATA.events = snap.docs.map(doc => ({id: doc.id, ...doc.data()}));
-  render();
-});
-db.collection('config').doc('subjects').onSnapshot(doc => {
-  if (doc.exists) DATA.subjects = doc.data().list;
-  render();
-});
+db.collection('events').onSnapshot(
+  snap => {
+    DATA.events = snap.docs.map(doc => ({id: doc.id, ...doc.data()}));
+    render();
+  },
+  err => {
+    console.error('Firestore events error:', err.code, err.message);
+    toast('Error BD: ' + err.code + ' — Recarrega (Ctrl+Shift+R)');
+  }
+);
+db.collection('config').doc('subjects').onSnapshot(
+  doc => {
+    if (doc.exists) DATA.subjects = doc.data().list;
+    render();
+  },
+  err => {
+    console.error('Firestore config error:', err.code, err.message);
+  }
+);
 </script>
 </body>
 </html>
