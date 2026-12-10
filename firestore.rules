@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidAnalyticsDoc(data) {
+      return data.keys().hasOnly(['total', 'es', 'ca', 'en'])
+        && data.get('total', 0) is int && data.get('es', 0) is int
+        && data.get('ca', 0) is int && data.get('en', 0) is int
+        && data.get('total', 0) >= 0 && data.get('es', 0) >= 0
+        && data.get('ca', 0) >= 0 && data.get('en', 0) >= 0
+        && data.get('total', 0) <= 10000000
+        && data.get('total', 0) == data.get('es', 0) + data.get('ca', 0) + data.get('en', 0);
+    }
+
+    match /analytics/{docId} {
+      allow read: if request.auth != null
+        && request.auth.uid == 'EbXfrKVN62X27DULcBXybjpwHYw2';
+      allow create, update: if docId in ['pati', 'nova', 'repx', 'pilates', 'contact']
+        && isValidAnalyticsDoc(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /events/{eventId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /visits/{visitId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
