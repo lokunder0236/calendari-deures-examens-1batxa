@@ -1092,6 +1092,7 @@ function bdayDaysLeft(month, day) {
 function bdayShouldShow(bday) {
   const days = bdayDaysLeft(bday.month, bday.day);
   if (bday.daysWindow !== Infinity && days > bday.daysWindow) return false;
+  if (bday.daysWindow === Infinity) return true; // sempre, cada càrrega
   const lsKey = 'bday_last_' + bday.key;
   try {
     const last = localStorage.getItem(lsKey);
@@ -1175,7 +1176,7 @@ function bdayShowPopup(bday, markShown = true) {
       <div class="bday-title">✨ AVIAT ÉS L'ANIVERSARI DE ✨</div>
       <div class="bday-name">${bday.name.replace(/^(el |la |l')/, m => m)}</div>
       <div class="bday-days">${daysText}</div>
-      <div class="bday-msg">🎶 Recorda-ho i prepara la sorpresa! 🎶</div>
+      <div class="bday-msg">🎶 Recorda-ho! 🎶</div>
     </div>
   `;
   overlay.querySelector('.bday-box').prepend(confettiDiv);
