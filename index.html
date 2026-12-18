@@ -408,13 +408,25 @@ const DEFAULT_SUBJECTS = [
   {n:'Dibuix Artíst.',c:'#b5ead7'},{n:'Psicologia',   c:'#c7ceea'},
   {n:'Programació',  c:'#ffdac1'},{n:'CAE',            c:'#e2f0cb'},
   {n:'Amp. Química', c:'#b2f5ea'},{n:'Amp. Física',   c:'#bee3f8'},
-  {n:'Amp. Bio',     c:'#9ae6b4'},{n:'Geografia',     c:'#d8e2a6'},
-  {n:'FESTA',        c:'#fed7e2'},
-  {n:'SORTIDA',      c:'#fefcbf'}
+  {n:'Amp. Bio',     c:'#9ae6b4'},{n:'FESTA',         c:'#fed7e2'},
+  {n:'SORTIDA',      c:'#fefcbf'},{n:'Geografia',     c:'#d8e2a6'}
 ];
+// Els events guarden l'índex de l'assignatura: les noves van sempre al final, i la posició visible es tria aquí
+const SHOW_AFTER = { 'Geografia': 'Biologia' };
 
 /* ── Estat ── */
 let DATA = { subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)), events: [] };
+function subjOrder() {
+  const order = DATA.subjects.map((_, i) => i);
+  Object.entries(SHOW_AFTER).forEach(([name, after]) => {
+    const i = DATA.subjects.findIndex(s => s.n === name);
+    const j = DATA.subjects.findIndex(s => s.n === after);
+    if (i < 0 || j < 0) return;
+    order.splice(order.indexOf(i), 1);
+    order.splice(order.indexOf(j) + 1, 0, i);
+  });
+  return order;
+}
 const today = new Date();
 const todayStr = iso(today.getFullYear(), today.getMonth(), today.getDate());
 const rawIdx = (today.getFullYear() - START_YEAR) * 12 + (today.getMonth() - START_MONTH);
@@ -628,7 +640,8 @@ function render() {
 
   /* — Llegenda — */
   const legend = h('div', {class:'legend'});
-  DATA.subjects.forEach((s, i) => {
+  subjOrder().forEach(i => {
+    const s = DATA.subjects[i];
     const cls = 'chip' + (filter === null ? '' : filter === i ? ' sel' : ' off');
     legend.appendChild(h('button', {
       class: cls, style: 'background:' + s.c,
@@ -775,7 +788,7 @@ function render() {
     });
     if (isOwner) {
       const selSubj = h('select', {});
-      DATA.subjects.forEach((s, i) => selSubj.appendChild(h('option', {value:i}, s.n)));
+      subjOrder().forEach(i => selSubj.appendChild(h('option', {value:i}, DATA.subjects[i].n)));
       const selType = h('select', {});
       Object.entries(TYPE_LABEL).forEach(([k, v]) => selType.appendChild(h('option', {value:k}, v)));
       const txtIn = h('input', {type:'text', placeholder:'Descripció (ex: pàg. 42–46)'});
@@ -825,15 +838,16 @@ function render() {
         h('button', {class:'close-btn', onclick: () => { editingSubj = false; render(); }}, '×')
       )
     );
-    DATA.subjects.forEach(s => {
+    subjOrder().forEach(i => {
+      const s = DATA.subjects[i];
       const nameIn = h('input', {type:'text', value: s.n, style:'margin-top:0;flex:1;min-width:0'});
       const colIn  = h('input', {type:'color', value: s.c});
-      rows.push([nameIn, colIn]);
+      rows.push([i, nameIn, colIn]);
       mb.appendChild(h('div', {class:'subj-row'}, colIn, nameIn));
     });
     mb.appendChild(h('div', {class:'btn-row', style:'margin-top:8px'},
       h('button', {class:'btn-primary', onclick: () => {
-        rows.forEach(([n, c], i) => {
+        rows.forEach(([i, n, c]) => {
           DATA.subjects[i].n = n.value.trim() || DATA.subjects[i].n;
           DATA.subjects[i].c = c.value;
         });
@@ -930,11 +944,12 @@ function drawCharts() {
   };
 
   /* 1 — Per assignatura */
+  const order = subjOrder();
   const perSubj = new Array(DATA.subjects.length).fill(0);
   DATA.events.forEach(ev => { if (ev.s >= 0 && ev.s < perSubj.length) perSubj[ev.s]++; });
   _charts.push(new Chart(document.getElementById('ch-subj'), {
     type: 'bar',
-    data: { labels: DATA.subjects.map(s => s.n), datasets: [{ label: 'Tasques', data: perSubj, backgroundColor: DATA.subjects.map(s => s.c), borderRadius: 6, borderSkipped: false }] },
+    data: { labels: order.map(i => DATA.subjects[i].n), datasets: [{ label: 'Tasques', data: order.map(i => perSubj[i]), backgroundColor: order.map(i => DATA.subjects[i].c), borderRadius: 6, borderSkipped: false }] },
     options: { responsive: true, maintainAspectRatio: false,
       plugins: { legend: { display: true, position: 'top', labels: { color: sub, boxWidth: 10, padding: 8, font: { size: 10 }, generateLabels: chart => chart.data.labels.map((l,i) => ({ text: l, fillStyle: chart.data.datasets[0].backgroundColor[i], strokeStyle: 'transparent', index: i })) } } },
       indexAxis: 'y',
